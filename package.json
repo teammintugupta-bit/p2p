@@ -1,0 +1,14 @@
+{
+  "name": "p2p-swap",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "contracts:test": "npm run test --workspace=packages/contracts",
+    "db:push": "drizzle-kit push --config=packages/db/drizzle.config.ts"
+  }
+}
