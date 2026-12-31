@@ -13,6 +13,24 @@ this overlaps FEMA, RBI guidance, and FIU-IND registration for VASPs).
 the technical architecture only — it doesn't make the business compliant
 by itself.
 
+## 🖥️ Live demo preview
+
+The deployed preview shows a working order book + simulated KYC flow on
+**in-memory sample data only** — no real wallet, escrow contract, database,
+or ZK-KYC provider connected. It exists so you can see the UI/UX without
+needing real credentials wired up yet.
+
+- `apps/web/app/page.tsx` + `apps/web/app/api/demo/*` — the demo, backed by
+  `apps/web/lib/demo-store.ts` (resets on every redeploy)
+- `apps/web/app/_reference-api/*` — the **real** production-intended routes
+  (KYC-gated, written against the Drizzle schema + NextAuth) from the
+  original architecture pass. They're kept here, just outside the routed
+  `app/api` tree (Next.js ignores `_`-prefixed folders), because they
+  reference `@/auth`, `@/lib/db`, and `@p2p-swap/db/schema` which don't
+  exist yet in this repo. Once you wire up a real TiDB connection and
+  NextAuth config, move these back into `app/api/` and delete the `demo/`
+  routes.
+
 ## Structure
 
 ```
