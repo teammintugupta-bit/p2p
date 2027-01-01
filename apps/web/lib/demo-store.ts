@@ -33,14 +33,25 @@ export type PayoutDetails = {
   phone?: string;
 };
 
-// Today's rate card — INR per USDC, by payment method. Update here when
-// rates change; there's no live feed behind this in the demo.
-export const RATES: { method: PaymentMethod; rate: number }[] = [
-  { method: "UPI", rate: 100 },
-  { method: "BANK TRANSFER", rate: 98.5 },
-  { method: "UNOCASH", rate: 98 },
-  { method: "CDM", rate: 98 },
+// Today's rate card — INR per USDC, by payment method. The desk buys low
+// and sells high: sellRate is what a buyer pays per USDC, buyRate is what
+// a seller receives per USDC, exactly ₹1 lower. Update here when rates
+// change; there's no live feed behind this in the demo.
+export const RATES: { method: PaymentMethod; sellRate: number; buyRate: number }[] = [
+  { method: "UPI", sellRate: 100, buyRate: 99 },
+  { method: "BANK TRANSFER", sellRate: 98.5, buyRate: 97.5 },
+  { method: "UNOCASH", sellRate: 98, buyRate: 97 },
+  { method: "CDM", sellRate: 98, buyRate: 97 },
 ];
+
+/** The rate that applies to a given trade direction, from the user's POV.
+ *  kind "buy" = user buys USDC from the desk → desk's sell price (higher).
+ *  kind "sell" = user sells USDC to the desk → desk's buy price (lower). */
+export function rateFor(method: PaymentMethod, kind: "buy" | "sell"): number | null {
+  const row = RATES.find((r) => r.method === method);
+  if (!row) return null;
+  return kind === "buy" ? row.sellRate : row.buyRate;
+}
 
 export const PAYOUT_WINDOW_LABEL = "within 24 hrs";
 

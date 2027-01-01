@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import {
   demoTrades,
   demoWallet,
-  RATES,
+  rateFor,
   type PayoutDetails,
   type PaymentMethod,
 } from "@/lib/demo-store";
@@ -11,10 +11,8 @@ import {
 // DEMO ONLY — every trade executes against the platform itself
 // ("P2P Swap Desk"), never against another user. No real money or
 // crypto moves; this simulates the UX of an instant OTC-style fill.
-
-function rateFor(method: PaymentMethod) {
-  return RATES.find((r) => r.method === method)?.rate ?? null;
-}
+// The desk buys low and sells high — each method's buy and sell price
+// are exactly ₹1 apart (see RATES / rateFor in lib/demo-store.ts).
 
 export async function GET() {
   return NextResponse.json({ trades: demoTrades.slice(0, 20) });
@@ -39,7 +37,8 @@ export async function POST(req: NextRequest) {
   }
 
   const method = body.method as PaymentMethod;
-  const rate = rateFor(method);
+  const tradeKind: "buy" | "sell" = body.action === "initiate_sell" ? "sell" : "buy";
+  const rate = rateFor(method, tradeKind);
   const tokenAmount = Number(body.tokenAmount || 0);
 
   if (!rate) {

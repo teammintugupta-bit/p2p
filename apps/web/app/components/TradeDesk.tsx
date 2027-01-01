@@ -5,11 +5,14 @@ import PayoutDetailsForm, { type PayoutDetailsValue } from "./PayoutDetailsForm"
 
 type PaymentMethod = "UPI" | "BANK TRANSFER" | "UNOCASH" | "CDM";
 
-const RATES: { method: PaymentMethod; rate: number }[] = [
-  { method: "UPI", rate: 100 },
-  { method: "BANK TRANSFER", rate: 98.5 },
-  { method: "UNOCASH", rate: 98 },
-  { method: "CDM", rate: 98 },
+// The desk buys low, sells high — ₹1 apart per method. sellRate is what a
+// buyer pays per USDC (side="buy" here, since the desk is selling to them);
+// buyRate is what a seller receives per USDC (side="sell").
+const RATES: { method: PaymentMethod; sellRate: number; buyRate: number }[] = [
+  { method: "UPI", sellRate: 100, buyRate: 99 },
+  { method: "BANK TRANSFER", sellRate: 98.5, buyRate: 97.5 },
+  { method: "UNOCASH", sellRate: 98, buyRate: 97 },
+  { method: "CDM", sellRate: 98, buyRate: 97 },
 ];
 
 const DESK_RECEIVING_DETAILS: Record<PaymentMethod, string> = {
@@ -49,7 +52,8 @@ export default function TradeDesk({
   const [error, setError] = useState<string | null>(null);
   const [trade, setTrade] = useState<Trade | null>(null);
 
-  const rate = RATES.find((r) => r.method === method)!.rate;
+  const rateRow = RATES.find((r) => r.method === method)!;
+  const rate = side === "buy" ? rateRow.sellRate : rateRow.buyRate;
   const total = useMemo(() => (Number(amount || 0) * rate).toFixed(2), [amount, rate]);
 
   const reset = () => {
@@ -139,7 +143,10 @@ export default function TradeDesk({
           </div>
 
           <div className="form-field">
-            <label><span>Payment method</span><span>rate today</span></label>
+            <label>
+              <span>Payment method</span>
+              <span>{side === "buy" ? "you pay" : "you receive"} today</span>
+            </label>
             <div className="payment-chips">
               {RATES.map((r) => (
                 <button
@@ -147,7 +154,7 @@ export default function TradeDesk({
                   className={method === r.method ? "active" : ""}
                   onClick={() => { setMethod(r.method); setPayout({ method: r.method }); }}
                 >
-                  {r.method} · ₹{r.rate.toFixed(2)}
+                  {r.method} · ₹{(side === "buy" ? r.sellRate : r.buyRate).toFixed(2)}
                 </button>
               ))}
             </div>
