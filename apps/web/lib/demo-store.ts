@@ -5,25 +5,63 @@
  * deployment has something to show without a live TiDB connection or
  * real ZK-KYC provider wired up. Resets on every cold start/redeploy.
  *
+ * Business model for this demo: there is no peer-to-peer order book of
+ * outside merchants. You trade directly against the platform itself
+ * ("P2P Swap Desk") at the day's posted rate per payment method. Buying
+ * credits your demo wallet; selling debits it and queues a payout to the
+ * bank/UPI details you provide.
+ *
+ * "Payout details" (UPI ID / bank account) entered anywhere in this demo
+ * are held in an in-memory array only, for the lifetime of this process.
+ * Nothing is persisted, encrypted, or sent anywhere. This is a UI/UX mock
+ * of the flow — never enter real bank details here.
+ *
  * The real schema lives in packages/db/src/schema.ts and the real API
  * routes (written against that schema + NextAuth) are preserved in
  * apps/web/app/_reference-api/ until a real DB connection and auth
  * config exist to move them back into app/api/.
  */
 
-export type DemoOrder = {
+export type PaymentMethod = "UPI" | "BANK TRANSFER" | "UNOCASH" | "CDM";
+
+export type PayoutDetails = {
+  method: PaymentMethod;
+  upiId?: string;
+  accountNumber?: string;
+  ifsc?: string;
+  holderName?: string;
+  phone?: string;
+};
+
+// Today's rate card — INR per USDC, by payment method. Update here when
+// rates change; there's no live feed behind this in the demo.
+export const RATES: { method: PaymentMethod; rate: number }[] = [
+  { method: "UPI", rate: 100 },
+  { method: "BANK TRANSFER", rate: 98.5 },
+  { method: "UNOCASH", rate: 98 },
+  { method: "CDM", rate: 98 },
+];
+
+export const PAYOUT_WINDOW_LABEL = "within 24 hrs";
+
+// Where a buyer sends fiat to pay the platform (demo/static).
+export const DESK_RECEIVING_DETAILS: Record<PaymentMethod, string> = {
+  UPI: "p2pswap@okhdfcbank",
+  "BANK TRANSFER": "A/C 50100998877665 · IFSC HDFC0001234 · P2P Swap Technologies Pvt Ltd",
+  UNOCASH: "Cash deposit code: P2P-9981 (show at any Unocash point)",
+  CDM: "Card/Cash Deposit Machine ref: P2P-9981",
+};
+
+export type DemoTrade = {
   id: string;
-  side: "buy" | "sell";
+  kind: "buy" | "sell";
   tokenSymbol: string;
   tokenAmount: string;
-  fiatCurrency: string;
   fiatAmount: string;
-  pricePerToken: string;
-  paymentMethods: string[];
-  makerName: string;
-  makerTrustScore: number;
-  completedTrades: number;
-  status: "open" | "matched";
+  method: PaymentMethod;
+  rate: string;
+  status: "awaiting_payment" | "processing" | "completed";
+  payoutDetails?: PayoutDetails;
   createdAt: string;
 };
 
@@ -45,82 +83,32 @@ export type DemoKycState = {
   livenessPassed?: boolean;
 };
 
-const g = globalThis as unknown as {
-  __demoOrders?: DemoOrder[];
-  __demoKyc?: DemoKycState;
+export type DemoWallet = {
+  balanceUSDC: number;
+  depositAddress: string;
 };
 
-const merchants = [
-  { name: "merchant_arjun", trust: 97, trades: 1842 },
-  { name: "priya_fx", trust: 89, trades: 612 },
-  { name: "rahul_trades", trust: 71, trades: 204 },
-  { name: "cryptokiran", trust: 95, trades: 3021 },
-  { name: "neha_p2p", trust: 82, trades: 455 },
-  { name: "vikram_usdc", trust: 99, trades: 5120 },
-  { name: "anita_swaps", trust: 64, trades: 58 },
-  { name: "deepak_fiat", trust: 91, trades: 980 },
-];
+const g = globalThis as unknown as {
+  __demoTrades?: DemoTrade[];
+  __demoKyc?: DemoKycState;
+  __demoWallet?: DemoWallet;
+};
 
-function buildBook(): DemoOrder[] {
-  const now = Date.now();
-  const orders: DemoOrder[] = [];
-
-  // Sell side (asks) — lowest price first, the side a buyer would tap
-  const askBase = 83.12;
-  for (let i = 0; i < 7; i++) {
-    const m = merchants[i % merchants.length];
-    orders.push({
-      id: `ask-${i}`,
-      side: "sell",
-      tokenSymbol: "USDC",
-      tokenAmount: (50 + i * 37 + (i % 3) * 21).toFixed(2),
-      fiatCurrency: "INR",
-      fiatAmount: "0",
-      pricePerToken: (askBase + i * 0.09 + (i % 2) * 0.03).toFixed(2),
-      paymentMethods: i % 2 === 0 ? ["UPI", "IMPS"] : ["UPI"],
-      makerName: m.name,
-      makerTrustScore: m.trust,
-      completedTrades: m.trades,
-      status: "open",
-      createdAt: new Date(now - (i + 1) * 1000 * 60 * 7).toISOString(),
-    });
-  }
-
-  // Buy side (bids) — highest price first, the side a seller would tap
-  const bidBase = 82.94;
-  for (let i = 0; i < 7; i++) {
-    const m = merchants[(i + 3) % merchants.length];
-    orders.push({
-      id: `bid-${i}`,
-      side: "buy",
-      tokenSymbol: "USDC",
-      tokenAmount: (80 + i * 44 + (i % 4) * 12).toFixed(2),
-      fiatCurrency: "INR",
-      fiatAmount: "0",
-      pricePerToken: (bidBase - i * 0.07 - (i % 2) * 0.02).toFixed(2),
-      paymentMethods: i % 3 === 0 ? ["IMPS", "Bank Transfer"] : ["UPI", "IMPS"],
-      makerName: m.name,
-      makerTrustScore: m.trust,
-      completedTrades: m.trades,
-      status: "open",
-      createdAt: new Date(now - (i + 1) * 1000 * 60 * 11).toISOString(),
-    });
-  }
-
-  for (const o of orders) {
-    o.fiatAmount = (Number(o.tokenAmount) * Number(o.pricePerToken)).toFixed(2);
-  }
-
-  return orders;
-}
-
-if (!g.__demoOrders) {
-  g.__demoOrders = buildBook();
+if (!g.__demoTrades) {
+  g.__demoTrades = [];
 }
 
 if (!g.__demoKyc) {
   g.__demoKyc = { status: "none", step: "not_started" };
 }
 
-export const demoOrders = g.__demoOrders;
+if (!g.__demoWallet) {
+  g.__demoWallet = {
+    balanceUSDC: 0,
+    depositAddress: "0xDEM0b4d9c2A1f6E3d8C5b7A2F1e9D6c4B8a3F5E2",
+  };
+}
+
+export const demoTrades = g.__demoTrades;
 export const demoKyc = g.__demoKyc;
+export const demoWallet = g.__demoWallet;

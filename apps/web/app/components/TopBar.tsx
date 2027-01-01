@@ -3,9 +3,13 @@
 export default function TopBar({
   kycStatus,
   onKycClick,
+  walletBalance,
+  onWalletClick,
 }: {
   kycStatus: "none" | "pending" | "verified";
   onKycClick: () => void;
+  walletBalance: number;
+  onWalletClick: () => void;
 }) {
   const label = kycStatus === "none" ? "Unverified" : kycStatus === "pending" ? "Verifying…" : "Verified";
   const icon = kycStatus === "none" ? "⚠" : kycStatus === "pending" ? "⏳" : "✓";
@@ -22,11 +26,19 @@ export default function TopBar({
             <polygon points="22,46 32,52 30,42" fill="#0b0e11" />
           </svg>
           <span className="logo-text">P2P Swap</span>
+          <a
+            href="/logo.svg"
+            download="p2p-swap-logo.svg"
+            className="logo-download-icon"
+            title="Download logo (SVG)"
+            aria-label="Download logo (SVG)"
+          >
+            ⬇
+          </a>
         </div>
         <div className="nav-links">
           <span className="nav-link active">Markets</span>
-          <span className="nav-link">Orders</span>
-          <span className="nav-link">Wallet</span>
+          <span className="nav-link">Trades</span>
           <span className="nav-link">Disputes</span>
         </div>
       </div>
@@ -34,9 +46,9 @@ export default function TopBar({
         <button className={`kyc-pill-btn ${kycStatus}`} onClick={onKycClick}>
           {icon} <span className="kyc-pill-label">{label}</span>
         </button>
-        <button className="btn-primary">
-          <span className="wallet-full">Connect Wallet</span>
-          <span className="wallet-short">Wallet</span>
+        <button className="btn-primary wallet-btn" onClick={onWalletClick}>
+          <span className="wallet-full">{walletBalance.toFixed(2)} USDC</span>
+          <span className="wallet-short">{walletBalance.toFixed(0)} USDC</span>
         </button>
       </div>
     </div>

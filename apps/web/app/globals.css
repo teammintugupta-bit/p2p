@@ -668,3 +668,90 @@ button {
   gap: 5px;
 }
 .footer-link:hover { text-decoration: underline; }
+
+/* --- Logo download affordance (prominent, next to wordmark) --- */
+.logo-download-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid var(--panel-border-light);
+  margin-left: 2px;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.logo-download-icon:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: rgba(240, 185, 11, 0.08);
+}
+
+/* --- Trade desk: desk payout / receiving details box --- */
+.payout-box {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--panel);
+  border: 1px solid var(--panel-border-light);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  word-break: break-word;
+}
+
+/* --- Rate card panel --- */
+.rate-card {
+  background: var(--panel);
+  border: 1px solid var(--panel-border-light);
+  border-radius: 10px;
+  padding: 16px 18px;
+  height: fit-content;
+}
+.rate-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.rate-card-window {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--green);
+}
+.rate-card-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rate-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--panel-border-light);
+  border-radius: 7px;
+}
+.rate-card-method {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+.rate-card-value {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+@media (max-width: 960px) {
+  .rate-card { order: -1; }
+}

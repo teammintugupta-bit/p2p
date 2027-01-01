@@ -3,24 +3,12 @@
 import { useEffect, useState } from "react";
 import TopBar from "./components/TopBar";
 import MarketStats from "./components/MarketStats";
-import OrderBookPanel from "./components/OrderBookPanel";
-import OrderForm from "./components/OrderForm";
+import RateCard from "./components/RateCard";
+import TradeDesk from "./components/TradeDesk";
+import WalletModal from "./components/WalletModal";
 import KycWizard from "./components/KycWizard";
 import Footer from "./components/Footer";
 import type { KycStep } from "@/lib/demo-store";
-
-type Order = {
-  id: string;
-  side: "buy" | "sell";
-  tokenSymbol: string;
-  tokenAmount: string;
-  fiatAmount: string;
-  pricePerToken: string;
-  paymentMethods: string[];
-  makerName: string;
-  makerTrustScore: number;
-  completedTrades: number;
-};
 
 type KycState = {
   status: "none" | "pending" | "verified";
@@ -30,20 +18,23 @@ type KycState = {
   livenessPassed?: boolean;
 };
 
+type Wallet = { balanceUSDC: number; depositAddress: string };
+
 export default function HomePage() {
-  const [orders, setOrders] = useState<Order[]>([]);
   const [kyc, setKyc] = useState<KycState>({ status: "none", step: "not_started" });
   const [kycModalOpen, setKycModalOpen] = useState(false);
-
-  const loadOrders = () =>
-    fetch("/api/demo/orders").then((r) => r.json()).then((d) => setOrders(d.orders));
+  const [wallet, setWallet] = useState<Wallet>({ balanceUSDC: 0, depositAddress: "" });
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
 
   const loadKyc = () =>
     fetch("/api/demo/kyc").then((r) => r.json()).then((d) => setKyc(d.kyc));
 
+  const loadWallet = () =>
+    fetch("/api/demo/wallet").then((r) => r.json()).then((d) => setWallet(d.wallet));
+
   useEffect(() => {
-    loadOrders();
     loadKyc();
+    loadWallet();
   }, []);
 
   useEffect(() => {
@@ -52,31 +43,32 @@ export default function HomePage() {
     return () => clearInterval(interval);
   }, [kycModalOpen]);
 
-  const asks = orders.filter((o) => o.side === "sell");
-  const bids = orders.filter((o) => o.side === "buy");
-  const bestAsk = asks.length ? Math.min(...asks.map((o) => Number(o.pricePerToken))) : null;
-  const bestBid = bids.length ? Math.max(...bids.map((o) => Number(o.pricePerToken))) : null;
-  const mid = bestAsk && bestBid ? (bestAsk + bestBid) / 2 : null;
-
   return (
     <div className="app-shell">
-      <TopBar kycStatus={kyc.status} onKycClick={() => setKycModalOpen(true)} />
+      <TopBar
+        kycStatus={kyc.status}
+        onKycClick={() => setKycModalOpen(true)}
+        walletBalance={wallet.balanceUSDC}
+        onWalletClick={() => setWalletModalOpen(true)}
+      />
 
       <div className="demo-banner">
-        <strong>Demo preview</strong> — order book, market stats, and KYC
-        wizard run on in-memory sample data and a simulated identity check.
-        No wallet, escrow contract, real database, or ZK-KYC provider is
-        connected yet. Data resets on redeploy.
+        <strong>Demo preview</strong> — wallet balance, trades and KYC run on
+        in-memory sample data and a simulated identity check. Every trade
+        executes against the platform itself (no outside merchants). No real
+        wallet, escrow contract, database, or ZK-KYC provider is connected
+        yet. Data resets on redeploy.
       </div>
 
-      <MarketStats mid={mid} />
+      <MarketStats mid={98.88} />
 
       <div className="main-grid">
-        <OrderBookPanel orders={orders} />
-        <OrderForm
+        <RateCard />
+        <TradeDesk
           verified={kyc.status === "verified"}
-          onCreated={loadOrders}
+          walletBalance={wallet.balanceUSDC}
           onRequireKyc={() => setKycModalOpen(true)}
+          onWalletUpdate={loadWallet}
         />
       </div>
 
@@ -85,6 +77,14 @@ export default function HomePage() {
           kyc={kyc}
           onUpdate={setKyc}
           onClose={() => setKycModalOpen(false)}
+        />
+      )}
+
+      {walletModalOpen && (
+        <WalletModal
+          wallet={wallet}
+          onUpdate={setWallet}
+          onClose={() => setWalletModalOpen(false)}
         />
       )}
 
