@@ -71,7 +71,7 @@ export type DemoTrade = {
   fiatAmount: string;
   method: PaymentMethod;
   rate: string;
-  status: "awaiting_payment" | "processing" | "completed";
+  status: "awaiting_payment" | "processing" | "completed" | "cancelled";
   payoutDetails?: PayoutDetails;
   createdAt: string;
 };
