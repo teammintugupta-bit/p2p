@@ -81,6 +81,11 @@ export type DemoKycState = {
   documentType?: string;
   documentFileName?: string;
   livenessPassed?: boolean;
+  /** "zkpassport" = a real cryptographic ZK proof was verified server-side.
+   *  "simulated" = the demo's fake document-upload/liveness flow was used. */
+  provider?: "zkpassport" | "simulated";
+  /** The proof's nullifier when provider is "zkpassport" — never PII. */
+  uniqueIdentifier?: string;
 };
 
 export type DemoWallet = {

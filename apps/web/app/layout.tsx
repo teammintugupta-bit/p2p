@@ -1,4 +1,5 @@
 import "./globals.css";
+import "@zkpassport/ui/styles.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {

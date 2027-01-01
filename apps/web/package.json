@@ -9,6 +9,8 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@zkpassport/sdk": "^0.24.0",
+    "@zkpassport/ui": "^0.24.0",
     "gsap": "^3.15.1",
     "next": "^16.5.2",
     "react": "^19.2.2",

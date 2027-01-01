@@ -909,3 +909,37 @@ button {
   .hero-stat-value { font-size: 19px; }
   .hero-ctas { flex-direction: column; gap: 12px; }
 }
+
+/* --- Real ZKPassport verification block (KYC wizard) --- */
+.zkp-real-block {
+  background: rgba(14, 203, 129, 0.06);
+  border: 1px solid rgba(14, 203, 129, 0.35);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.zkp-real-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.real-tag {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--green);
+  background: var(--green-bg);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.zkp-divider {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 4px 0 14px;
+}

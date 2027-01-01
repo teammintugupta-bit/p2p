@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
       setTimeout(() => {
         demoKyc.step = "verified";
         demoKyc.status = "verified";
+        demoKyc.provider = "simulated";
       }, 3500);
       break;
 
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
       demoKyc.documentType = undefined;
       demoKyc.documentFileName = undefined;
       demoKyc.livenessPassed = undefined;
+      demoKyc.provider = undefined;
+      demoKyc.uniqueIdentifier = undefined;
       break;
 
     default:

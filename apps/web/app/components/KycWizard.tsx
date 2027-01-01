@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { KycStep } from "@/lib/demo-store";
+import ZKPassportVerifyButton from "./ZKPassportVerifyButton";
 
 type KycState = {
   status: "none" | "pending" | "verified";
@@ -9,6 +10,8 @@ type KycState = {
   documentType?: string;
   documentFileName?: string;
   livenessPassed?: boolean;
+  provider?: "zkpassport" | "simulated";
+  uniqueIdentifier?: string;
 };
 
 const STEP_ORDER: KycStep[] = [
@@ -67,15 +70,36 @@ export default function KycWizard({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="kyc-modal" onClick={(e) => e.stopPropagation()}>
         <div className="kyc-modal-header">
-          <h2>
-            Identity verification <span className="sim-tag">SIMULATED</span>
-          </h2>
+          <h2>Identity verification</h2>
           <button onClick={onClose}>✕</button>
         </div>
         <p className="kyc-modal-sub">
-          Zero-knowledge KYC — your documents never touch our servers in the
-          real integration. This preview simulates the provider round-trip.
+          Zero-knowledge KYC — prove you&apos;re a verified adult without
+          revealing who you are.
         </p>
+
+        {(kyc.step === "document_select" || kyc.step === "not_started") && (
+          <>
+            <div className="zkp-real-block">
+              <div className="zkp-real-label">
+                Scan your passport with the ZKPassport app <span className="real-tag">REAL</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 12 }}>
+                Generates an actual zero-knowledge proof on your phone and verifies it
+                cryptographically on our server — nothing here is simulated.
+              </div>
+              <ZKPassportVerifyButton
+                onVerified={() => {
+                  fetch("/api/demo/kyc")
+                    .then((r) => r.json())
+                    .then((d) => onUpdate(d.kyc));
+                }}
+              />
+            </div>
+
+            <div className="zkp-divider">or use the demo fallback below</div>
+          </>
+        )}
 
         {kyc.step !== "verified" && kyc.step !== "processing" && (
           <div className="step-progress">
@@ -88,7 +112,7 @@ export default function KycWizard({
         {(kyc.step === "document_select" || kyc.step === "not_started") && (
           <>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>
-              Choose a document type
+              Choose a document type <span className="sim-tag">SIMULATED</span>
             </div>
             {DOC_OPTIONS.map((d) => (
               <div key={d.id} className="doc-option" onClick={() => act("select_document", { documentType: d.id })}>
@@ -187,9 +211,25 @@ export default function KycWizard({
           <div className="verified-wrap">
             <div className="verified-check">✓</div>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>You're verified</div>
-            <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
-              You can now create and accept P2P orders.
+            <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>
+              {kyc.provider === "zkpassport"
+                ? "Verified with a real zero-knowledge proof (ZKPassport)."
+                : "Verified via the simulated demo flow."}
             </div>
+            {kyc.uniqueIdentifier && (
+              <div
+                style={{
+                  fontFamily: "var(--mono)",
+                  fontSize: 10.5,
+                  color: "var(--muted)",
+                  marginBottom: 14,
+                  wordBreak: "break-all",
+                }}
+              >
+                nullifier: {kyc.uniqueIdentifier}
+              </div>
+            )}
+            <div style={{ marginBottom: 18 }} />
             <button className="btn-primary" style={{ width: "100%", padding: 11 }} onClick={onClose}>
               Start trading
             </button>
