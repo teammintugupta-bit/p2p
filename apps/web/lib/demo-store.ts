@@ -76,26 +76,15 @@ export type DemoTrade = {
   createdAt: string;
 };
 
-export type KycStep =
-  | "not_started"
-  | "document_select"
-  | "document_upload"
-  | "liveness_check"
-  | "review"
-  | "processing"
-  | "verified"
-  | "rejected";
+export type KycStep = "not_started" | "verified";
 
 export type DemoKycState = {
-  status: "none" | "pending" | "verified";
+  status: "none" | "verified";
   step: KycStep;
-  documentType?: string;
-  documentFileName?: string;
-  livenessPassed?: boolean;
-  /** "zkpassport" = a real cryptographic ZK proof was verified server-side.
-   *  "simulated" = the demo's fake document-upload/liveness flow was used. */
-  provider?: "zkpassport" | "simulated";
-  /** The proof's nullifier when provider is "zkpassport" — never PII. */
+  /** Always "zkpassport" once verified — identity is only ever established
+   *  via a real, server-verified ZKPassport zero-knowledge proof. */
+  provider?: "zkpassport";
+  /** The proof's nullifier — never PII. */
   uniqueIdentifier?: string;
 };
 

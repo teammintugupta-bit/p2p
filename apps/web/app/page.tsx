@@ -13,11 +13,10 @@ import Footer from "./components/Footer";
 import type { KycStep } from "@/lib/demo-store";
 
 type KycState = {
-  status: "none" | "pending" | "verified";
+  status: "none" | "verified";
   step: KycStep;
-  documentType?: string;
-  documentFileName?: string;
-  livenessPassed?: boolean;
+  provider?: "zkpassport";
+  uniqueIdentifier?: string;
 };
 
 type Wallet = { balanceUSDC: number; depositAddress: string };
