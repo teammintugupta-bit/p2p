@@ -108,7 +108,7 @@ export default function TradeDesk({
       <div className="panel-title">
         <span>Trade with P2P Swap Desk</span>
         <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500 }}>
-          Payout {side === "sell" ? "to you" : "to desk"} {trade ? "" : "· instant quote"}
+          Payout {side === "sell" ? "to you" : "to desk"}
         </span>
       </div>
 
@@ -196,6 +196,9 @@ export default function TradeDesk({
           <button className="btn-primary" style={{ width: "100%", padding: 12 }} disabled={busy} onClick={confirmBuyPaid}>
             {busy ? "Confirming with desk…" : "I've sent the payment"}
           </button>
+          <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 10, textAlign: "center" }}>
+            Preview build — no real payment is sent or received here yet.
+          </div>
         </>
       )}
 
@@ -218,9 +221,12 @@ export default function TradeDesk({
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
             {trade.tokenAmount} USDC locked in escrow
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
+          <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>
             ₹{Number(trade.fiatAmount).toLocaleString("en-IN")} will be sent to your {trade.method}{" "}
             details within 24 hrs.
+          </div>
+          <div style={{ fontSize: 10, color: "var(--muted)", marginBottom: 18 }}>
+            Preview build — this payout isn&apos;t actually sent yet.
           </div>
           <button className="btn-primary" style={{ width: "100%", padding: 11 }} onClick={reset}>
             New trade

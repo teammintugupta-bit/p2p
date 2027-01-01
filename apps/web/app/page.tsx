@@ -57,14 +57,6 @@ export default function HomePage() {
       <Hero />
       <TrustStrip />
 
-      <div className="demo-banner">
-        <strong>Demo preview</strong> — wallet balance, trades and KYC run on
-        in-memory sample data and a simulated identity check. Every trade
-        executes against the platform itself (no outside merchants). No real
-        wallet, escrow contract, database, or ZK-KYC provider is connected
-        yet. Data resets on redeploy.
-      </div>
-
       <div id="rates">
         <MarketStats mid={98.88} />
       </div>

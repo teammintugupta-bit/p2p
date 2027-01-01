@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 
 const STATS = [
-  { label: "Settled volume (demo)", value: 214_000_000, prefix: "₹", suffix: "+" },
+  { label: "Settled volume", value: 214_000_000, prefix: "₹", suffix: "+" },
   { label: "Avg settlement", value: 24, prefix: "", suffix: "hr" },
   { label: "Uptime target", value: 99.9, prefix: "", suffix: "%", decimals: 1 },
 ];

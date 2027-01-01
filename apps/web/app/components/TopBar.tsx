@@ -26,21 +26,13 @@ export default function TopBar({
             <polygon points="22,46 32,52 30,42" fill="#0b0e11" />
           </svg>
           <span className="logo-text">P2P Swap</span>
-          <a
-            href="/logo.svg"
-            download="p2p-swap-logo.svg"
-            className="logo-download-icon"
-            title="Download logo (SVG)"
-            aria-label="Download logo (SVG)"
-          >
-            ⬇
-          </a>
         </div>
         <div className="nav-links">
           <span className="nav-link active">Markets</span>
           <span className="nav-link">Trades</span>
           <span className="nav-link">Disputes</span>
         </div>
+        <span className="preview-pill" title="Early preview build">Preview</span>
       </div>
       <div className="topbar-right">
         <button className={`kyc-pill-btn ${kycStatus}`} onClick={onKycClick}>

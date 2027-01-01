@@ -110,7 +110,7 @@ export default function PayoutDetailsForm({
       )}
 
       <div style={{ fontSize: 10.5, color: "var(--muted)" }}>
-        Demo only — nothing here is stored or transmitted anywhere real.
+        Preview build — these details aren&apos;t stored, sent, or paid out yet.
       </div>
     </div>
   );

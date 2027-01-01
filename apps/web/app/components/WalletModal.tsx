@@ -37,14 +37,9 @@ export default function WalletModal({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="kyc-modal" onClick={(e) => e.stopPropagation()}>
         <div className="kyc-modal-header">
-          <h2>
-            Your wallet <span className="sim-tag">SIMULATED</span>
-          </h2>
+          <h2>Your wallet</h2>
           <button onClick={onClose}>✕</button>
         </div>
-        <p className="kyc-modal-sub">
-          In-memory demo balance only — no real blockchain wallet or funds.
-        </p>
 
         <div className="review-row" style={{ border: "none", padding: "2px 0 16px" }}>
           <span className="k">Available balance</span>
@@ -54,7 +49,7 @@ export default function WalletModal({
         </div>
 
         <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 6 }}>
-          Demo deposit address (Base)
+          Deposit address (Base)
         </div>
         <div
           style={{
@@ -86,9 +81,12 @@ export default function WalletModal({
           </div>
         ) : (
           <button className="btn-primary" style={{ width: "100%", padding: 12 }} disabled={depositing} onClick={deposit}>
-            {depositing ? "Confirming on-chain…" : "Simulate deposit"}
+            {depositing ? "Confirming on-chain…" : "Deposit"}
           </button>
         )}
+        <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 10, textAlign: "center" }}>
+          Preview balance — not backed by a real on-chain wallet yet.
+        </div>
       </div>
     </div>
   );

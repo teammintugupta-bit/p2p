@@ -943,3 +943,19 @@ button {
   color: var(--muted);
   margin: 4px 0 14px;
 }
+
+/* --- Minimal preview indicator (replaces the old full-width demo banner) --- */
+.preview-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--panel-border-light);
+  border-radius: 999px;
+  padding: 3px 9px;
+  margin-left: 8px;
+}
+@media (max-width: 640px) {
+  .preview-pill { display: none; }
+}

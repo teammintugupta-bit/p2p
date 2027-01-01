@@ -3,7 +3,7 @@ import "@zkpassport/ui/styles.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "P2P Swap — demo preview",
+  title: "P2P Swap",
   description: "Non-custodial fiat↔USDC P2P escrow — architecture preview",
 };
 

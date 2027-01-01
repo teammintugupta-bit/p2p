@@ -97,7 +97,7 @@ export default function KycWizard({
               />
             </div>
 
-            <div className="zkp-divider">or use the demo fallback below</div>
+            <div className="zkp-divider">or verify manually below</div>
           </>
         )}
 
@@ -112,7 +112,7 @@ export default function KycWizard({
         {(kyc.step === "document_select" || kyc.step === "not_started") && (
           <>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>
-              Choose a document type <span className="sim-tag">SIMULATED</span>
+              Choose a document type <span className="sim-tag">MANUAL</span>
             </div>
             {DOC_OPTIONS.map((d) => (
               <div key={d.id} className="doc-option" onClick={() => act("select_document", { documentType: d.id })}>
@@ -214,7 +214,7 @@ export default function KycWizard({
             <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>
               {kyc.provider === "zkpassport"
                 ? "Verified with a real zero-knowledge proof (ZKPassport)."
-                : "Verified via the simulated demo flow."}
+                : "Verified via manual entry — not independently checked yet."}
             </div>
             {kyc.uniqueIdentifier && (
               <div
