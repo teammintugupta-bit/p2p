@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { VerifyWithZKPassport } from "@zkpassport/ui/react-button";
 import { ZKPASSPORT_DOMAIN, ZKPASSPORT_SCOPE } from "@/lib/zkpassport";
 
@@ -10,21 +10,22 @@ import { ZKPASSPORT_DOMAIN, ZKPASSPORT_SCOPE } from "@/lib/zkpassport";
 // with the ZKPassport mobile app produces a genuine zero-knowledge proof;
 // nothing here is simulated. It does need that phone app to complete —
 // there's no way to fake a real proof from this page.
+//
+// The proof is bound to your real, signed-in account id (from the
+// session), not a value this component makes up — the server re-derives
+// the same binding independently and rejects anything else.
 
 export default function ZKPassportVerifyButton({ onVerified }: { onVerified: () => void }) {
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id;
 
-  useEffect(() => {
-    fetch("/api/zkpassport/session")
-      .then((r) => r.json())
-      .then((d) => setSessionId(d.sessionId))
-      .catch(() => setSessionId(null));
-  }, []);
-
-  if (!sessionId) {
+  if (status === "loading") {
+    return <div style={{ fontSize: 12, color: "var(--muted)", padding: "12px 0" }}>Loading…</div>;
+  }
+  if (!userId) {
     return (
       <div style={{ fontSize: 12, color: "var(--muted)", padding: "12px 0" }}>
-        Starting a secure verification session…
+        <a href="/login" style={{ color: "var(--text)" }}>Sign in</a> first to verify your identity.
       </div>
     );
   }
@@ -38,7 +39,7 @@ export default function ZKPassportVerifyButton({ onVerified }: { onVerified: () 
         facematch: { mode: "strict" },
         sanctions: true,
       }}
-      bind={{ data: sessionId }}
+      bind={{ data: userId }}
       style={{ variant: "filled", label: "Verify with ZKPassport" }}
       onSuccess={async ({ proofs, result }) => {
         try {

@@ -1,6 +1,7 @@
 import "./globals.css";
 import "@zkpassport/ui/styles.css";
 import type { Metadata } from "next";
+import Providers from "./components/Providers";
 
 export const metadata: Metadata = {
   title: "P2P Swap",
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

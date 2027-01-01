@@ -29,16 +29,18 @@ type Trade = {
   fiatAmount: string;
   method: PaymentMethod;
   rate: string;
-  status: "awaiting_payment" | "processing" | "completed";
+  status: "awaiting_payment" | "processing" | "completed" | "cancelled";
   payoutDetails?: PayoutDetailsValue;
 };
 
 export default function TradeDesk({
+  signedIn,
   verified,
   walletBalance,
   onRequireKyc,
   onWalletUpdate,
 }: {
+  signedIn: boolean;
   verified: boolean;
   walletBalance: number;
   onRequireKyc: () => void;
@@ -62,10 +64,11 @@ export default function TradeDesk({
   };
 
   const startBuy = async () => {
+    if (!signedIn) return void (window.location.href = "/login");
     if (!verified) return onRequireKyc();
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/demo/trade", {
+    const res = await fetch("/api/trade", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "initiate_buy", tokenAmount: amount, method }),
@@ -77,10 +80,11 @@ export default function TradeDesk({
   };
 
   const startSell = async () => {
+    if (!signedIn) return void (window.location.href = "/login");
     if (!verified) return onRequireKyc();
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/demo/trade", {
+    const res = await fetch("/api/trade", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "initiate_sell", tokenAmount: amount, method, payoutDetails: payout }),
@@ -92,19 +96,20 @@ export default function TradeDesk({
     onWalletUpdate();
   };
 
-  const confirmBuyPaid = async () => {
+  // Marks that the buyer says they've sent the fiat payment. This only
+  // queues the trade for the desk operator to confirm after actually
+  // checking their bank/UPI app — it does not credit anything by itself.
+  const markPaid = async () => {
     if (!trade) return;
     setBusy(true);
-    await new Promise((r) => setTimeout(r, 2000)); // simulate desk confirming receipt
-    const res = await fetch("/api/demo/trade", {
+    const res = await fetch("/api/trade", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "confirm", tradeId: trade.id }),
+      body: JSON.stringify({ action: "mark_paid", tradeId: trade.id }),
     });
     const d = await res.json();
     setBusy(false);
     setTrade(d.trade);
-    onWalletUpdate();
   };
 
   return (
@@ -183,7 +188,9 @@ export default function TradeDesk({
             disabled={busy}
             onClick={side === "buy" ? startBuy : startSell}
           >
-            {!verified
+            {!signedIn
+              ? "Sign in to trade"
+              : !verified
               ? "Verify identity to trade"
               : busy
               ? "Processing…"
@@ -200,13 +207,28 @@ export default function TradeDesk({
             Send ₹{Number(trade.fiatAmount).toLocaleString("en-IN")} via {trade.method} to:
           </div>
           <div className="payout-box">{DESK_RECEIVING_DETAILS[trade.method]}</div>
-          <button className="btn-primary" style={{ width: "100%", padding: 12 }} disabled={busy} onClick={confirmBuyPaid}>
-            {busy ? "Confirming with desk…" : "I've sent the payment"}
+          <button className="btn-primary" style={{ width: "100%", padding: 12 }} disabled={busy} onClick={markPaid}>
+            {busy ? "Notifying desk…" : "I've sent the payment"}
           </button>
           <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 10, textAlign: "center" }}>
-            Preview build — no real payment is sent or received here yet.
+            This queues the trade for the desk to confirm once they've checked their {trade.method}{" "}
+            account — USDC is credited only after that, never automatically.
           </div>
         </>
+      )}
+
+      {trade && trade.kind === "buy" && trade.status === "processing" && (
+        <div className="verified-wrap">
+          <div className="spinner" style={{ margin: "0 auto 14px" }} />
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Waiting for the desk</div>
+          <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
+            We'll credit {trade.tokenAmount} USDC to your wallet once the desk confirms your{" "}
+            {trade.method} payment arrived.
+          </div>
+          <button className="btn-primary" style={{ width: "100%", padding: 11 }} onClick={reset}>
+            Back to trading
+          </button>
+        </div>
       )}
 
       {trade && trade.kind === "buy" && trade.status === "completed" && (
@@ -222,18 +244,28 @@ export default function TradeDesk({
         </div>
       )}
 
-      {trade && trade.kind === "sell" && (
+      {trade && trade.kind === "sell" && trade.status !== "completed" && (
         <div className="verified-wrap">
           <div className="verified-check">✓</div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
             {trade.tokenAmount} USDC locked in escrow
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>
+          <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
             ₹{Number(trade.fiatAmount).toLocaleString("en-IN")} will be sent to your {trade.method}{" "}
-            details within 24 hrs.
+            details within 24 hrs. You can track this order's status from your account.
           </div>
-          <div style={{ fontSize: 10, color: "var(--muted)", marginBottom: 18 }}>
-            Preview build — this payout isn&apos;t actually sent yet.
+          <button className="btn-primary" style={{ width: "100%", padding: 11 }} onClick={reset}>
+            New trade
+          </button>
+        </div>
+      )}
+
+      {trade && trade.kind === "sell" && trade.status === "completed" && (
+        <div className="verified-wrap">
+          <div className="verified-check">✓</div>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Payout sent</div>
+          <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 18 }}>
+            ₹{Number(trade.fiatAmount).toLocaleString("en-IN")} was sent to your {trade.method} details.
           </div>
           <button className="btn-primary" style={{ width: "100%", padding: 11 }} onClick={reset}>
             New trade

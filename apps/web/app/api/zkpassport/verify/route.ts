@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { eq, and, ne } from "drizzle-orm";
 import { ZKPassport } from "@zkpassport/sdk";
-import { demoKyc } from "@/lib/demo-store";
-import { ZKPASSPORT_DOMAIN, ZKPASSPORT_SCOPE, ZKPASSPORT_SESSION_COOKIE } from "@/lib/zkpassport";
+import { db, kycStatus } from "@p2p-swap/db";
+import { requireUserId } from "@/lib/require-user";
+import { ZKPASSPORT_DOMAIN, ZKPASSPORT_SCOPE } from "@/lib/zkpassport";
 
 // REAL zero-knowledge verification — not a simulation. Uses the actual
 // @zkpassport/sdk to cryptographically verify the proofs a user generated
@@ -11,31 +12,25 @@ import { ZKPASSPORT_DOMAIN, ZKPASSPORT_SCOPE, ZKPASSPORT_SESSION_COOKIE } from "
 // The query is rebuilt from scratch here, server-side, and never trusted
 // from the request body — a tampered client could otherwise ask to verify
 // against a weaker query (e.g. no age check) than the one actually shown
-// to the user on their phone. The proof is bound to this browser's session
-// id (an httpOnly cookie the client never reads or controls the value of)
-// so a proof can't be replayed against a different session.
+// to the user on their phone. The proof is bound to this user's real,
+// signed-in session id (not a client-settable value), so a proof can't be
+// replayed against a different account.
 //
-// This demo still has no real user accounts (NextAuth isn't wired in), so
-// on success we flip the single in-memory demo KYC record to verified and
-// keep only the proof's nullifier — never any PII, since none was
-// disclosed or requested. Wire this to a real user record once accounts
-// exist, the same way the comment in session/route.ts describes.
+// Sybil guard: the proof's nullifier is a stable, non-PII fingerprint of
+// the underlying document. If it's already attached to a *different*
+// verified account, this request is rejected — one verified identity
+// cannot KYC multiple accounts on this desk.
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const check = await requireUserId();
+  if ("error" in check) return check.error;
+  const { userId } = check;
+
   const body = await req.json().catch(() => null);
   if (!body?.proofs || !body?.result) {
     return NextResponse.json({ verified: false, error: "Missing proofs or result" }, { status: 400 });
-  }
-
-  const store = await cookies();
-  const sessionId = store.get(ZKPASSPORT_SESSION_COOKIE)?.value;
-  if (!sessionId) {
-    return NextResponse.json(
-      { verified: false, error: "No verification session — request a new session and try again" },
-      { status: 400 }
-    );
   }
 
   try {
@@ -43,13 +38,13 @@ export async function POST(req: NextRequest) {
 
     // Must mirror exactly the query the client requested, or verification
     // fails — proves: adult, face matches the ID (strict liveness), not on
-    // a sanctions list, bound to this session.
+    // a sanctions list, bound to this signed-in user's id.
     const { query: originalQuery } = zkPassport
       .createQuery()
       .gte("age", 18)
       .facematch("strict")
       .sanctions()
-      .bind("custom_data", sessionId)
+      .bind("custom_data", userId)
       .done();
 
     const verification = await zkPassport.verify({
@@ -61,18 +56,34 @@ export async function POST(req: NextRequest) {
     });
 
     if (!verification.verified) {
+      return NextResponse.json({ verified: false, errors: verification.queryResultErrors }, { status: 400 });
+    }
+
+    const nullifier = verification.uniqueIdentifier;
+    if (!nullifier) {
+      return NextResponse.json({ verified: false, error: "Verification succeeded but returned no identifier" }, { status: 500 });
+    }
+    const [clash] = await db
+      .select({ userId: kycStatus.userId })
+      .from(kycStatus)
+      .where(and(eq(kycStatus.uniqueIdentifier, nullifier), ne(kycStatus.userId, userId)))
+      .limit(1);
+    if (clash) {
       return NextResponse.json(
-        { verified: false, errors: verification.queryResultErrors },
-        { status: 400 }
+        { verified: false, error: "This identity is already verified on a different account" },
+        { status: 409 }
       );
     }
 
-    demoKyc.status = "verified";
-    demoKyc.step = "verified";
-    demoKyc.provider = "zkpassport";
-    demoKyc.uniqueIdentifier = verification.uniqueIdentifier;
+    await db
+      .insert(kycStatus)
+      .values({ userId, status: "verified", provider: "zkpassport", uniqueIdentifier: nullifier, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: kycStatus.userId,
+        set: { status: "verified", provider: "zkpassport", uniqueIdentifier: nullifier, updatedAt: new Date() },
+      });
 
-    return NextResponse.json({ verified: true, uniqueIdentifier: verification.uniqueIdentifier });
+    return NextResponse.json({ verified: true, uniqueIdentifier: nullifier });
   } catch (err) {
     console.error("zkpassport verify failed", err);
     return NextResponse.json({ verified: false, error: "Verification failed" }, { status: 500 });

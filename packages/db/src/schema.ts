@@ -1,210 +1,191 @@
 import {
-  mysqlTable,
-  varchar,
-  int,
-  bigint,
-  decimal,
+  pgTable,
+  text,
   timestamp,
-  mysqlEnum,
+  integer,
+  numeric,
+  jsonb,
   boolean,
-  json,
   primaryKey,
   index,
-} from "drizzle-orm/mysql-core";
-import { relations } from "drizzle-orm";
-
-/**
- * This file only adds the TABLES NEEDED FOR THE P2P ESCROW FEATURE.
- * It assumes you already have a `users` table from your NextAuth v5 / Drizzle
- * adapter setup (the standard `users`, `accounts`, `sessions`, `verificationTokens`
- * tables from @auth/drizzle-adapter). Import/reference that table's `id` column
- * wherever `userId` appears below — adjust the import path to match your project.
- *
- * import { users } from "./auth-schema"; // <- your existing NextAuth tables
- */
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import type { AdapterAccountType } from "next-auth/adapters";
 
 // ---------------------------------------------------------------------------
-// KYC status — one row per user, tracks ZK-KYC credential state
+// Auth.js (NextAuth v5) tables — standard Drizzle Postgres adapter shape.
+// Real accounts: email + password (hashed with bcrypt), one row per user.
 // ---------------------------------------------------------------------------
-export const kycStatus = mysqlTable(
-  "kyc_status",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(), // uuid
-    userId: varchar("user_id", { length: 36 }).notNull().unique(),
 
-    // Verification level: none -> pending -> verified -> rejected
-    status: mysqlEnum("status", ["none", "pending", "verified", "rejected"])
-      .notNull()
-      .default("none"),
-
-    // Which ZK-KYC provider issued the credential (e.g. "zkme")
-    provider: varchar("provider", { length: 64 }),
-
-    // Opaque reference to the credential/session on the provider's side.
-    // NEVER store raw PII here — only the provider's reference ID and the
-    // zero-knowledge proof/claims payload (e.g. { kycPassed: true, jurisdiction: "IN" }).
-    providerReferenceId: varchar("provider_reference_id", { length: 128 }),
-    verifiedClaims: json("verified_claims").$type<{
-      kycPassed?: boolean;
-      jurisdiction?: string;
-      minAge?: boolean;
-      sanctionsClear?: boolean;
-      expiresAt?: string; // ISO date
-    }>(),
-
-    // On-chain attestation, if the provider anchors a proof/credential hash
-    onchainProofTxHash: varchar("onchain_proof_tx_hash", { length: 66 }),
-
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
-  },
-  (table) => ({
-    userIdx: index("kyc_user_idx").on(table.userId),
-  })
-);
-
-// ---------------------------------------------------------------------------
-// Orders — buy/sell listings posted by users or liquidity providers
-// ---------------------------------------------------------------------------
-export const orders = mysqlTable(
-  "orders",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(), // uuid
-    userId: varchar("user_id", { length: 36 }).notNull(), // the maker
-
-    side: mysqlEnum("side", ["buy", "sell"]).notNull(), // buy = wants crypto, sell = offering crypto
-
-    // Crypto leg
-    chain: varchar("chain", { length: 32 }).notNull().default("base"),
-    tokenSymbol: varchar("token_symbol", { length: 16 }).notNull().default("USDC"),
-    tokenAmount: decimal("token_amount", { precision: 36, scale: 18 }).notNull(),
-
-    // Fiat leg
-    fiatCurrency: varchar("fiat_currency", { length: 8 }).notNull(), // e.g. "INR"
-    fiatAmount: decimal("fiat_amount", { precision: 18, scale: 2 }).notNull(),
-    pricePerToken: decimal("price_per_token", { precision: 18, scale: 2 }).notNull(),
-
-    paymentMethods: json("payment_methods").$type<string[]>(), // e.g. ["UPI", "IMPS"]
-
-    status: mysqlEnum("status", [
-      "open",
-      "matched",
-      "escrowed",
-      "fiat_sent",
-      "completed",
-      "disputed",
-      "cancelled",
-      "expired",
-    ])
-      .notNull()
-      .default("open"),
-
-    minKycLevel: mysqlEnum("min_kyc_level", ["none", "verified"])
-      .notNull()
-      .default("verified"),
-
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
-    expiresAt: timestamp("expires_at"),
-  },
-  (table) => ({
-    userIdx: index("orders_user_idx").on(table.userId),
-    statusIdx: index("orders_status_idx").on(table.status),
-  })
-);
-
-// ---------------------------------------------------------------------------
-// Escrow transactions — links a matched pair of orders to the on-chain escrow
-// ---------------------------------------------------------------------------
-export const escrowTransactions = mysqlTable(
-  "escrow_transactions",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(), // uuid
-
-    makerOrderId: varchar("maker_order_id", { length: 36 }).notNull(),
-    takerOrderId: varchar("taker_order_id", { length: 36 }),
-    takerUserId: varchar("taker_user_id", { length: 36 }),
-
-    chain: varchar("chain", { length: 32 }).notNull().default("base"),
-    contractAddress: varchar("contract_address", { length: 42 }),
-    escrowOnchainId: bigint("escrow_onchain_id", { mode: "bigint" }), // id inside the contract, if it tracks its own counter
-
-    lockTxHash: varchar("lock_tx_hash", { length: 66 }),
-    releaseTxHash: varchar("release_tx_hash", { length: 66 }),
-    refundTxHash: varchar("refund_tx_hash", { length: 66 }),
-
-    status: mysqlEnum("status", [
-      "pending_lock",
-      "locked",
-      "fiat_marked_paid",
-      "released",
-      "refunded",
-      "disputed",
-      "arbitrated",
-    ])
-      .notNull()
-      .default("pending_lock"),
-
-    disputeReason: varchar("dispute_reason", { length: 512 }),
-    disputeRaisedBy: varchar("dispute_raised_by", { length: 36 }),
-    arbiterDecision: mysqlEnum("arbiter_decision", ["release", "refund", "split"]),
-
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
-    lockedAt: timestamp("locked_at"),
-    completedAt: timestamp("completed_at"),
-  },
-  (table) => ({
-    makerOrderIdx: index("escrow_maker_order_idx").on(table.makerOrderId),
-    statusIdx: index("escrow_status_idx").on(table.status),
-  })
-);
-
-// ---------------------------------------------------------------------------
-// Reputation — aggregated per-user trust score + raw trade history ratings
-// ---------------------------------------------------------------------------
-export const reputationEvents = mysqlTable(
-  "reputation_events",
-  {
-    id: varchar("id", { length: 36 }).primaryKey(), // uuid
-    userId: varchar("user_id", { length: 36 }).notNull(), // whose reputation this affects
-    escrowTransactionId: varchar("escrow_transaction_id", { length: 36 }).notNull(),
-    ratedByUserId: varchar("rated_by_user_id", { length: 36 }).notNull(),
-
-    outcome: mysqlEnum("outcome", ["completed_on_time", "completed_late", "disputed_against", "disputed_for", "cancelled_by_user"])
-      .notNull(),
-
-    rating: int("rating"), // 1-5 stars, optional
-    comment: varchar("comment", { length: 512 }),
-
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (table) => ({
-    userIdx: index("reputation_user_idx").on(table.userId),
-  })
-);
-
-export const reputationSummary = mysqlTable("reputation_summary", {
-  userId: varchar("user_id", { length: 36 }).primaryKey(),
-  completedTrades: int("completed_trades").notNull().default(0),
-  disputesAgainst: int("disputes_against").notNull().default(0),
-  disputesWon: int("disputes_won").notNull().default(0),
-  avgRating: decimal("avg_rating", { precision: 3, scale: 2 }),
-  trustScore: int("trust_score").notNull().default(0), // computed composite score, 0-100
-  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+export const users = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  email: text("email").unique().notNull(),
+  emailVerified: timestamp("emailVerified", { mode: "date" }),
+  image: text("image"),
+  // Only set for the credentials (email+password) provider; bcrypt hash only.
+  passwordHash: text("password_hash"),
+  // Grants access to /admin. Never settable through any API route — only
+  // ever flipped directly in the database by whoever runs the business.
+  isAdmin: boolean("is_admin").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-// ---------------------------------------------------------------------------
-// Relations (optional, for query convenience with Drizzle's relational API)
-// ---------------------------------------------------------------------------
-export const ordersRelations = relations(orders, ({ many }) => ({
-  escrowAsMaker: many(escrowTransactions),
-}));
+export const accounts = pgTable(
+  "account",
+  {
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").$type<AdapterAccountType>().notNull(),
+    provider: text("provider").notNull(),
+    providerAccountId: text("providerAccountId").notNull(),
+    refresh_token: text("refresh_token"),
+    access_token: text("access_token"),
+    expires_at: integer("expires_at"),
+    token_type: text("token_type"),
+    scope: text("scope"),
+    id_token: text("id_token"),
+    session_state: text("session_state"),
+  },
+  (account) => ({
+    compoundKey: primaryKey({ columns: [account.provider, account.providerAccountId] }),
+  })
+);
 
-export const escrowTransactionsRelations = relations(escrowTransactions, ({ one, many }) => ({
-  makerOrder: one(orders, {
-    fields: [escrowTransactions.makerOrderId],
-    references: [orders.id],
-  }),
-  reputationEvents: many(reputationEvents),
-}));
+export const sessions = pgTable("session", {
+  sessionToken: text("sessionToken").primaryKey(),
+  userId: text("userId")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expires: timestamp("expires", { mode: "date" }).notNull(),
+});
+
+export const verificationTokens = pgTable(
+  "verificationToken",
+  {
+    identifier: text("identifier").notNull(),
+    token: text("token").notNull(),
+    expires: timestamp("expires", { mode: "date" }).notNull(),
+  },
+  (vt) => ({
+    compoundKey: primaryKey({ columns: [vt.identifier, vt.token] }),
+  })
+);
+
+// ---------------------------------------------------------------------------
+// App tables — one row per real user, replacing the old in-memory demo store.
+// ---------------------------------------------------------------------------
+
+export const kycStatus = pgTable(
+  "kyc_status",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: text("status").$type<"none" | "verified">().notNull().default("none"),
+    // Always "zkpassport" once verified — see app/api/zkpassport/verify.
+    provider: text("provider").$type<"zkpassport">(),
+    // The proof's nullifier — never PII. Indexed (not a hard unique
+    // constraint) so the app-level sybil check in the verify route is
+    // fast; see that route for the one-identity-per-account guard.
+    uniqueIdentifier: text("unique_identifier"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    nullifierIdx: index("kyc_nullifier_idx").on(table.uniqueIdentifier),
+  })
+);
+
+export const wallets = pgTable("wallets", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  // Credited only after a deposit's on-chain transaction is independently
+  // verified — see app/api/wallet/deposit/route.ts. Never incremented by a
+  // client-supplied number alone.
+  balanceUsdc: numeric("balance_usdc", { precision: 20, scale: 6 }).notNull().default("0"),
+  // Where this user should send USDC on Base. Until a real receiving
+  // wallet/escrow contract is deployed (see packages/contracts), this
+  // stays null and deposits are not accepted — no placeholder address is
+  // ever shown as if it were real.
+  depositAddress: text("deposit_address"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const trades = pgTable(
+  "trades",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"buy" | "sell">().notNull(),
+    tokenSymbol: text("token_symbol").notNull().default("USDC"),
+    tokenAmount: numeric("token_amount", { precision: 20, scale: 6 }).notNull(),
+    fiatAmount: numeric("fiat_amount", { precision: 14, scale: 2 }).notNull(),
+    method: text("method").$type<"UPI" | "BANK TRANSFER" | "UNOCASH" | "CDM">().notNull(),
+    rate: numeric("rate", { precision: 10, scale: 2 }).notNull(),
+    status: text("status")
+      .$type<"awaiting_payment" | "processing" | "completed" | "cancelled">()
+      .notNull()
+      .default("awaiting_payment"),
+    payoutDetails: jsonb("payout_details").$type<{
+      upiId?: string;
+      accountNumber?: string;
+      ifsc?: string;
+      holderName?: string;
+      phone?: string;
+    }>(),
+
+    // --- Payout record (sell side: desk pays the user's bank/UPI) ---
+    // The operator's own reference once they've sent the payout — a UTR /
+    // bank reference number, filled in from the admin panel. This is a
+    // manual log entry, not itself a verification (fiat payout rails
+    // aren't wired up yet — see the payout-integration track).
+    payoutReference: text("payout_reference"),
+
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdx: index("trades_user_idx").on(table.userId),
+    statusIdx: index("trades_status_idx").on(table.status),
+  })
+);
+
+// ---------------------------------------------------------------------------
+// On-chain stablecoin deposits — the one place real blockchain
+// verification actually applies. A user who already holds USDC (Base) or
+// USDT (BEP-20/BSC) sends it from their own wallet to the desk's real
+// receiving address, then submits the transaction hash here; the backend
+// independently re-reads that transaction from a public RPC (never trusts
+// the client's claimed amount) before crediting wallets.balanceUsdc.
+// Business policy: USDT and USDC deposits are credited 1:1 into the same
+// internal USDC-denominated ledger balance. See
+// app/api/wallet/deposit/route.ts and lib/onchain.ts.
+// ---------------------------------------------------------------------------
+export const deposits = pgTable(
+  "deposits",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    asset: text("asset").$type<"base-usdc" | "bsc-usdt">().notNull().default("base-usdc"),
+    txHash: text("tx_hash").notNull(),
+    // What the chain actually showed, filled in at verification time —
+    // never the amount the user typed in the deposit form.
+    amount: numeric("amount", { precision: 20, scale: 6 }),
+    fromAddress: text("from_address"),
+    status: text("status").$type<"pending" | "verified" | "failed">().notNull().default("pending"),
+    failureReason: text("failure_reason"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    verifiedAt: timestamp("verified_at"),
+  },
+  (table) => ({
+    userIdx: index("deposits_user_idx").on(table.userId),
+    // The same on-chain transaction can never be credited twice, to the
+    // same user or a different one — the core double-spend guard.
+    txHashUnique: uniqueIndex("deposits_tx_hash_unique").on(table.txHash),
+  })
+);

@@ -6,4 +6,3 @@
 
 export const ZKPASSPORT_DOMAIN = "p2p-swap.vercel.app";
 export const ZKPASSPORT_SCOPE = "p2p-swap-kyc";
-export const ZKPASSPORT_SESSION_COOKIE = "zkp_kyc_session";

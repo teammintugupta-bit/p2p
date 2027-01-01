@@ -1,34 +1,60 @@
 import { NextRequest, NextResponse } from "next/server";
-import { demoTrades, demoWallet } from "@/lib/demo-store";
+import { eq, sql, desc } from "drizzle-orm";
+import { db, trades, wallets, users, kycStatus, deposits } from "@p2p-swap/db";
+import { requireAdminId } from "@/lib/require-user";
 
-// Internal order-queue view for whoever is operating the desk.
-// Gated by a shared passcode (ADMIN_PASSCODE env var) sent as a header —
-// this is NOT real user auth, just a way to keep the order list from being
-// wide open. Reminder: demoTrades/demoWallet are the same in-memory, single-
-// process store used everywhere else in this preview — no database, no
-// per-customer accounts, and it resets on every cold start/redeploy.
+// Internal order-queue + customer view for whoever is operating the desk.
+// Gated by a real signed-in account with users.is_admin = true (re-checked
+// against the database on every request) — not a shared passcode. Only an
+// operator with the database console can grant that flag; no API route
+// ever sets it.
 
-function authorized(req: NextRequest) {
-  const expected = process.env.ADMIN_PASSCODE;
-  if (!expected) return false; // no passcode configured → admin API stays closed
-  const given = req.headers.get("x-admin-passcode");
-  return given === expected;
-}
+export async function GET() {
+  const check = await requireAdminId();
+  if ("error" in check) return check.error;
 
-export async function GET(req: NextRequest) {
-  if (!authorized(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  return NextResponse.json({ trades: demoTrades, wallet: demoWallet });
+  const allTrades = await db
+    .select({
+      trade: trades,
+      userEmail: users.email,
+    })
+    .from(trades)
+    .innerJoin(users, eq(trades.userId, users.id))
+    .orderBy(desc(trades.createdAt))
+    .limit(200);
+
+  const allUsers = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      createdAt: users.createdAt,
+      walletBalance: wallets.balanceUsdc,
+      kycStatus: kycStatus.status,
+      kycProvider: kycStatus.provider,
+    })
+    .from(users)
+    .leftJoin(wallets, eq(wallets.userId, users.id))
+    .leftJoin(kycStatus, eq(kycStatus.userId, users.id))
+    .orderBy(desc(users.createdAt))
+    .limit(500);
+
+  const allDeposits = await db
+    .select({ deposit: deposits, userEmail: users.email })
+    .from(deposits)
+    .innerJoin(users, eq(deposits.userId, users.id))
+    .orderBy(desc(deposits.createdAt))
+    .limit(200);
+
+  return NextResponse.json({ trades: allTrades, users: allUsers, deposits: allDeposits });
 }
 
 // action: "complete" | "cancel"
 export async function POST(req: NextRequest) {
-  if (!authorized(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const check = await requireAdminId();
+  if ("error" in check) return check.error;
+
   const body = await req.json().catch(() => ({}));
-  const trade = demoTrades.find((t) => t.id === body.tradeId);
+  const [trade] = await db.select().from(trades).where(eq(trades.id, body.tradeId)).limit(1);
   if (!trade) return NextResponse.json({ error: "Trade not found" }, { status: 404 });
 
   if (body.action === "complete") {
@@ -36,12 +62,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ trade });
     }
     if (trade.kind === "buy") {
-      demoWallet.balanceUSDC += Number(trade.tokenAmount);
+      // Operator has independently confirmed the fiat payment landed
+      // (checked their bank/UPI app) — only now does crypto get credited.
+      await db
+        .update(wallets)
+        .set({ balanceUsdc: sql`${wallets.balanceUsdc} + ${trade.tokenAmount}`, updatedAt: new Date() })
+        .where(eq(wallets.userId, trade.userId));
     }
-    // For a sell, this marks that the operator has sent the off-platform
-    // payout; the USDC was already moved into escrow at initiate-time.
-    trade.status = "completed";
-    return NextResponse.json({ trade, wallet: demoWallet });
+    // For a sell, the payoutReference (UTR/bank ref) documents that the
+    // operator actually sent the off-platform payout.
+    const [updated] = await db
+      .update(trades)
+      .set({
+        status: "completed",
+        payoutReference: body.payoutReference ? String(body.payoutReference) : trade.payoutReference,
+      })
+      .where(eq(trades.id, trade.id))
+      .returning();
+    return NextResponse.json({ trade: updated });
   }
 
   if (body.action === "cancel") {
@@ -49,11 +87,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ trade });
     }
     if (trade.kind === "sell") {
-      // Return the escrowed USDC back to the wallet it came from.
-      demoWallet.balanceUSDC += Number(trade.tokenAmount);
+      // Refund the escrowed USDC back to the seller's wallet.
+      await db
+        .update(wallets)
+        .set({ balanceUsdc: sql`${wallets.balanceUsdc} + ${trade.tokenAmount}`, updatedAt: new Date() })
+        .where(eq(wallets.userId, trade.userId));
     }
-    trade.status = "cancelled";
-    return NextResponse.json({ trade, wallet: demoWallet });
+    const [updated] = await db
+      .update(trades)
+      .set({ status: "cancelled" })
+      .where(eq(trades.id, trade.id))
+      .returning();
+    return NextResponse.json({ trade: updated });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

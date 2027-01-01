@@ -1,6 +1,6 @@
 "use client";
 
-import type { KycStep } from "@/lib/demo-store";
+import type { KycStep } from "@/lib/rates";
 import ZKPassportVerifyButton from "./ZKPassportVerifyButton";
 
 type KycState = {
