@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
     paymentMethods: body.paymentMethods?.length ? body.paymentMethods : ["UPI"],
     makerName: "you (demo)",
     makerTrustScore: 50,
+    completedTrades: 0,
     status: "open" as const,
     createdAt: new Date().toISOString(),
   };

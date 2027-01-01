@@ -22,12 +22,27 @@ export type DemoOrder = {
   paymentMethods: string[];
   makerName: string;
   makerTrustScore: number;
+  completedTrades: number;
   status: "open" | "matched";
   createdAt: string;
 };
 
+export type KycStep =
+  | "not_started"
+  | "document_select"
+  | "document_upload"
+  | "liveness_check"
+  | "review"
+  | "processing"
+  | "verified"
+  | "rejected";
+
 export type DemoKycState = {
   status: "none" | "pending" | "verified";
+  step: KycStep;
+  documentType?: string;
+  documentFileName?: string;
+  livenessPassed?: boolean;
 };
 
 const g = globalThis as unknown as {
@@ -35,55 +50,76 @@ const g = globalThis as unknown as {
   __demoKyc?: DemoKycState;
 };
 
-if (!g.__demoOrders) {
-  g.__demoOrders = [
-    {
-      id: "demo-1",
+const merchants = [
+  { name: "merchant_arjun", trust: 97, trades: 1842 },
+  { name: "priya_fx", trust: 89, trades: 612 },
+  { name: "rahul_trades", trust: 71, trades: 204 },
+  { name: "cryptokiran", trust: 95, trades: 3021 },
+  { name: "neha_p2p", trust: 82, trades: 455 },
+  { name: "vikram_usdc", trust: 99, trades: 5120 },
+  { name: "anita_swaps", trust: 64, trades: 58 },
+  { name: "deepak_fiat", trust: 91, trades: 980 },
+];
+
+function buildBook(): DemoOrder[] {
+  const now = Date.now();
+  const orders: DemoOrder[] = [];
+
+  // Sell side (asks) — lowest price first, the side a buyer would tap
+  const askBase = 83.12;
+  for (let i = 0; i < 7; i++) {
+    const m = merchants[i % merchants.length];
+    orders.push({
+      id: `ask-${i}`,
       side: "sell",
       tokenSymbol: "USDC",
-      tokenAmount: "500.00",
+      tokenAmount: (50 + i * 37 + (i % 3) * 21).toFixed(2),
       fiatCurrency: "INR",
-      fiatAmount: "41750.00",
-      pricePerToken: "83.50",
-      paymentMethods: ["UPI", "IMPS"],
-      makerName: "merchant_arjun",
-      makerTrustScore: 92,
+      fiatAmount: "0",
+      pricePerToken: (askBase + i * 0.09 + (i % 2) * 0.03).toFixed(2),
+      paymentMethods: i % 2 === 0 ? ["UPI", "IMPS"] : ["UPI"],
+      makerName: m.name,
+      makerTrustScore: m.trust,
+      completedTrades: m.trades,
       status: "open",
-      createdAt: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
-    },
-    {
-      id: "demo-2",
-      side: "sell",
-      tokenSymbol: "USDC",
-      tokenAmount: "120.00",
-      fiatCurrency: "INR",
-      fiatAmount: "10044.00",
-      pricePerToken: "83.70",
-      paymentMethods: ["UPI"],
-      makerName: "priya_fx",
-      makerTrustScore: 78,
-      status: "open",
-      createdAt: new Date(Date.now() - 1000 * 60 * 55).toISOString(),
-    },
-    {
-      id: "demo-3",
+      createdAt: new Date(now - (i + 1) * 1000 * 60 * 7).toISOString(),
+    });
+  }
+
+  // Buy side (bids) — highest price first, the side a seller would tap
+  const bidBase = 82.94;
+  for (let i = 0; i < 7; i++) {
+    const m = merchants[(i + 3) % merchants.length];
+    orders.push({
+      id: `bid-${i}`,
       side: "buy",
       tokenSymbol: "USDC",
-      tokenAmount: "1000.00",
+      tokenAmount: (80 + i * 44 + (i % 4) * 12).toFixed(2),
       fiatCurrency: "INR",
-      fiatAmount: "83300.00",
-      pricePerToken: "83.30",
-      paymentMethods: ["IMPS", "Bank Transfer"],
-      makerName: "rahul_trades",
-      makerTrustScore: 65,
+      fiatAmount: "0",
+      pricePerToken: (bidBase - i * 0.07 - (i % 2) * 0.02).toFixed(2),
+      paymentMethods: i % 3 === 0 ? ["IMPS", "Bank Transfer"] : ["UPI", "IMPS"],
+      makerName: m.name,
+      makerTrustScore: m.trust,
+      completedTrades: m.trades,
       status: "open",
-      createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-    },
-  ];
+      createdAt: new Date(now - (i + 1) * 1000 * 60 * 11).toISOString(),
+    });
+  }
+
+  for (const o of orders) {
+    o.fiatAmount = (Number(o.tokenAmount) * Number(o.pricePerToken)).toFixed(2);
+  }
+
+  return orders;
+}
+
+if (!g.__demoOrders) {
+  g.__demoOrders = buildBook();
 }
 
 if (!g.__demoKyc) {
-  g.__demoKyc = { status: "none" };
+  g.__demoKyc = { status: "none", step: "not_started" };
 }
 
 export const demoOrders = g.__demoOrders;
