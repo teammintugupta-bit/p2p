@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import TopBar from "./components/TopBar";
+import Hero from "./components/Hero";
+import TrustStrip from "./components/TrustStrip";
 import MarketStats from "./components/MarketStats";
 import RateCard from "./components/RateCard";
 import TradeDesk from "./components/TradeDesk";
@@ -52,6 +54,9 @@ export default function HomePage() {
         onWalletClick={() => setWalletModalOpen(true)}
       />
 
+      <Hero />
+      <TrustStrip />
+
       <div className="demo-banner">
         <strong>Demo preview</strong> — wallet balance, trades and KYC run on
         in-memory sample data and a simulated identity check. Every trade
@@ -60,9 +65,11 @@ export default function HomePage() {
         yet. Data resets on redeploy.
       </div>
 
-      <MarketStats mid={98.88} />
+      <div id="rates">
+        <MarketStats mid={98.88} />
+      </div>
 
-      <div className="main-grid">
+      <div className="main-grid" id="trade">
         <RateCard />
         <TradeDesk
           verified={kyc.status === "verified"}
