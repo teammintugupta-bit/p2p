@@ -6,6 +6,7 @@ import MarketStats from "./components/MarketStats";
 import OrderBookPanel from "./components/OrderBookPanel";
 import OrderForm from "./components/OrderForm";
 import KycWizard from "./components/KycWizard";
+import Footer from "./components/Footer";
 import type { KycStep } from "@/lib/demo-store";
 
 type Order = {
@@ -86,6 +87,8 @@ export default function HomePage() {
           onClose={() => setKycModalOpen(false)}
         />
       )}
+
+      <Footer />
     </div>
   );
 }

@@ -14,8 +14,14 @@ export default function TopBar({
     <div className="topbar">
       <div className="topbar-left">
         <div className="logo">
-          <span className="logo-mark">P2P</span>
-          <span>P2P Swap</span>
+          <svg className="logo-mark" viewBox="0 0 80 80" width="28" height="28" aria-hidden="true">
+            <rect width="80" height="80" rx="18" fill="#f0b90b" />
+            <path d="M 22 34 A 20 20 0 0 1 58 34" fill="none" stroke="#0b0e11" strokeWidth="6" strokeLinecap="round" />
+            <polygon points="58,34 48,28 50,38" fill="#0b0e11" />
+            <path d="M 58 46 A 20 20 0 0 1 22 46" fill="none" stroke="#0b0e11" strokeWidth="6" strokeLinecap="round" />
+            <polygon points="22,46 32,52 30,42" fill="#0b0e11" />
+          </svg>
+          <span className="logo-text">P2P Swap</span>
         </div>
         <div className="nav-links">
           <span className="nav-link active">Markets</span>
@@ -26,9 +32,12 @@ export default function TopBar({
       </div>
       <div className="topbar-right">
         <button className={`kyc-pill-btn ${kycStatus}`} onClick={onKycClick}>
-          {icon} {label}
+          {icon} <span className="kyc-pill-label">{label}</span>
         </button>
-        <button className="btn-primary">Connect Wallet</button>
+        <button className="btn-primary">
+          <span className="wallet-full">Connect Wallet</span>
+          <span className="wallet-short">Wallet</span>
+        </button>
       </div>
     </div>
   );
